@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<base target="_top">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing – Learning by doing</title>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f4f6fb;--card:#fff;--ink:#14213d;--muted:#5b6478;--line:#dde3ee;--pri:#1746d1;--ok:#13804a;--okbg:#e3f6ea;--bad:#c62828;--badbg:#fdecec;--warn:#b25e00;--warnbg:#fff3df}
@@ -73,7 +74,10 @@ button.ghost{background:#fff;color:var(--pri);border:1.5px solid var(--pri)}
 {
 const $=id=>document.getElementById(id);
 let V=null, last=null, busy=false, poll=null;
-const call=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(e&&e.message||String(e)))[fn](...a));
+const API='https://script.google.com/macros/s/AKfycbx2P_gWoCONQt-dHxgLeneReB5ZVC0Lm1QZDsXhUE977vblcT1KVua_WPFBrwMXz7kDtw/exec';
+const call=async(fn,...args)=>{let r;try{r=await fetch(API,{method:'POST',body:JSON.stringify({fn,args}),redirect:'follow'})}catch(e){throw 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'}
+  let j;try{j=await r.json()}catch(e){throw 'Máy chủ đang bận, thử lại sau vài giây.'}
+  if(!j.ok)throw j.error;return j.data};
 const store={get(){try{return JSON.parse(localStorage.getItem('wld_hs')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('wld_hs',JSON.stringify(v))}catch(e){}},del(){try{localStorage.removeItem('wld_hs')}catch(e){}}};
 
 
