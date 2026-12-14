@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#14213d;--muted:#5b6478;--line:#dde3ee;--pri:#1746d1;--ok:#13804a;--okbg:#e3f6ea;--bad:#c62828;--badbg:#fdecec;--warn:#b25e00;--warnbg:#fff3df}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Be Vietnam Pro',system-ui,sans-serif}
+header{background:var(--pri);color:#fff;padding:16px}
+header h1{margin:0;font-size:22px;line-height:1.2}
+header p{margin:4px 0 0;opacity:.9;font-size:14px}
+main{max-width:820px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:3px solid #b9c8f5;border-color:var(--pri)}
+textarea{resize:vertical;min-height:52px}
+.sets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sets button{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.sets button.on{border-color:var(--pri);background:#e8eefc;color:var(--pri)}
+button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:8px;border:0;background:var(--pri);color:#fff;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.ghost{background:#fff;color:var(--pri);border:1.5px solid var(--pri)}
+.err{color:var(--bad);font-weight:600;margin-top:8px}
+.prog{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.chip{padding:6px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#eef1f7;color:var(--muted)}
+.chip.cur{background:var(--pri);color:#fff}.chip.dat{background:var(--okbg);color:var(--ok)}.chip.het{background:var(--warnbg);color:var(--warn)}
+.bar{height:10px;background:#e4e9f3;border-radius:99px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ok)}
+.q{border:1.5px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.q .n{font-weight:700;color:var(--pri)}
+.q .k{font-weight:700}
+.q.ok{border-color:var(--ok);background:var(--okbg)}
+.q.bad{border-color:var(--bad);background:var(--badbg)}
+.q .tag{font-size:13px;font-weight:700;margin-top:6px}
+.q.ok .tag{color:var(--ok)}.q.bad .tag{color:var(--bad)}
+.note{padding:12px;border-radius:10px;margin:10px 0;font-weight:600}
+.note.ok{background:var(--okbg);color:var(--ok)}.note.bad{background:var(--badbg);color:var(--bad)}.note.warn{background:var(--warnbg);color:var(--warn)}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.small{font-size:13px;color:var(--muted)}
+.hide{display:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Writing – Learning by doing</h1>
+  <p>English 12 · Unit 1–6 · 35 câu, 3 phần từ dễ đến khó</p>
+</header>
+<main>
+  <section id="login" class="card">
+    <h2 style="margin:0 0 4px;font-size:20px">Vào bài</h2>
+    <p class="small" style="margin:0">Làm lần lượt Phần 1 (10 câu) → Phần 2 (10 câu) → Phần 3 (15 câu). Đúng hết một phần mới mở phần sau.</p>
+    <label for="ma">Mã HS</label><input id="ma" placeholder="VD: K09-061" autocomplete="off" autocapitalize="characters">
+    <p class="small">Mã HS giống mã trong sổ học vụ của trung tâm. Lần sau (ở lớp hay ở nhà) nhập lại mã là làm tiếp từ chỗ đang dừng.</p>
+    <div class="actions"><button id="go">Bắt đầu / Làm tiếp</button></div>
+    <div id="loginErr" class="err"></div>
+  </section>
+
+  <section id="app" class="hide">
+    <div class="card">
+      <div class="who"><div><b id="who"></b><div class="small" id="whoSub"></div></div><button class="ghost" id="out">Đổi học sinh</button></div>
+      <div class="prog" id="chips"></div>
+      <div class="bar"><i id="barFill" style="width:0"></i></div>
+      <div class="small" id="barTxt" style="margin-top:4px"></div>
+    </div>
+    <div class="card" id="work"></div>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+let V=null, last=null, busy=false, poll=null;
+const call=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(e&&e.message||String(e)))[fn](...a));
+const store={get(){try{return JSON.parse(localStorage.getItem('wld_hs')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('wld_hs',JSON.stringify(v))}catch(e){}},del(){try{localStorage.removeItem('wld_hs')}catch(e){}}};
+
+
+$('go').onclick=async()=>{
+  $('loginErr').textContent='';$('go').disabled=true;
+  try{
+    V=await call('batDau',$('ma').value);
+    store.set({ma:V.ma});
+    last=null;show();
+  }catch(e){$('loginErr').textContent=e}
+  $('go').disabled=false;
+};
+$('out').onclick=()=>{if(poll){clearInterval(poll);poll=null}store.del();$('ma').value='';V=null;$('app').classList.add('hide');$('login').classList.remove('hide')};
+
+function show(){
+  $('login').classList.add('hide');$('app').classList.remove('hide');
+  $('who').textContent=V.ten;
+  $('whoSub').textContent='Lớp '+V.lop+' · Mã HS '+V.ma+' · Không phải em? Bấm Đổi học sinh';
+  const chips=$('chips');chips.innerHTML='';
+  V.tomTat.forEach(t=>{const c=document.createElement('span');c.className='chip'+(t.dat?' dat':t.het?' het':(V.cur&&V.cur.id===t.id?' cur':''));c.textContent=t.id.replace('P','Phần ')+' ('+t.n+' câu): '+t.mo;chips.appendChild(c)});
+  $('barFill').style.width=Math.round(V.tong/V.tongCau*100)+'%';
+  $('barTxt').textContent='Đã đúng '+V.tong+'/'+V.tongCau+' câu';
+  render();
+}
+
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+
+function render(){
+  const w=$('work');w.innerHTML='';
+  if(!V.cur){
+    w.appendChild(el('h2',null,'Hoàn thành!'));
+    w.appendChild(el('div','note ok','Em đã làm xong cả 3 phần. Tổng số câu đúng: '+V.tong+'/'+V.tongCau+'.'));
+    return;
+  }
+  const c=V.cur;
+  const h=el('h2',null,c.ten);h.style.margin='0';h.style.fontSize='20px';w.appendChild(h);
+  const luotNay=c.luot+1;
+  w.appendChild(el('div','small','Có 2 dạng: viết lại câu (giữ nghĩa, dùng từ trong ngoặc) và viết câu từ gợi ý (thêm từ, chia động từ). Luôn viết cả câu hoàn chỉnh.'));
+
+  if(last&&last.setId===c.id){
+    const sai=last.ketQua.filter(x=>!x).length;
+    w.appendChild(el('div','note bad','Lượt '+c.luot+': còn '+sai+' câu sai (khung đỏ). Đọc kỹ lại câu sai, tự tìm lỗi rồi sửa.'));
+  }
+  if(c.choGV){
+    w.appendChild(el('div','note warn','Em đã làm '+c.luot+' lượt mà vẫn còn câu sai. Giơ tay để GV đến hướng dẫn. Khi GV mở thêm lượt, trang sẽ tự mở khoá để em làm lại.'));
+  }else if(c.sauGV){
+    w.appendChild(el('div','note ok','GV đã mở thêm lượt. Sửa lại các câu khung đỏ theo hướng dẫn của GV rồi nộp.'));
+    w.appendChild(el('div','small','Lượt '+luotNay+' · lượt GV mở thêm'));
+  }else{
+    w.appendChild(el('div','small','Lượt '+luotNay+'/'+c.max+(luotNay===c.max?' · lượt tự làm cuối cùng':'')));
+  }
+
+  const boxes=[];
+  c.items.forEach((it,i)=>{
+    const ok=c.dung.indexOf(i)>=0;
+    const wasBad=c.sai.indexOf(i)>=0;
+    const q=el('div','q'+(ok?' ok':wasBad?' bad':''));
+    const p=el('div');
+    p.appendChild(el('span','n',(i+1)+'. '));
+    p.appendChild(document.createTextNode(it.q+' '));
+    if(it.k)p.appendChild(el('span','k','('+it.k+')'));
+    q.appendChild(p);
+    q.appendChild(el('div','small',it.t==='rewrite'?'Viết lại câu':'Viết câu từ gợi ý'));
+    const t=document.createElement('textarea');
+    t.rows=2;t.setAttribute('aria-label','Câu '+(i+1));
+    t.value=(c.ans[i]!=null&&c.ans[i]!=='')?c.ans[i]:(it.s?it.s+' ':'');
+    if(ok||c.choGV)t.disabled=true;
+    q.appendChild(t);boxes.push(t);
+    if(ok)q.appendChild(el('div','tag','✓ Đúng'));
+    else if(wasBad)q.appendChild(el('div','tag','✗ Sai – sửa lại'));
+    w.appendChild(q);
+  });
+
+  const act=el('div','actions');
+  const err=el('div','err');
+  if(c.choGV){
+    const pin=document.createElement('input');pin.type='password';pin.placeholder='Mã GV';pin.style.maxWidth='160px';pin.inputMode='numeric';
+    const b1=el('button',null,'GV mở thêm lượt');
+    b1.onclick=async()=>{b1.disabled=true;try{V=await call('hsMoLuot3',V.ma,pin.value);last=null;show()}catch(e){err.textContent=e;b1.disabled=false}};
+    const b2=el('button','ghost','Kiểm tra lại');
+    b2.onclick=async()=>{b2.disabled=true;try{V=await call('layTrangThai',V.ma);last=null;show()}catch(e){err.textContent=e;b2.disabled=false}};
+    act.append(pin,b1,b2);
+    act.appendChild(el('div','small','(Ô mã chỉ dành cho GV.)'));
+    if(!poll)poll=setInterval(async()=>{try{const v=await call('layTrangThai',V.ma);if(!(v.cur&&v.cur.choGV)){clearInterval(poll);poll=null;V=v;last=null;show()}}catch(e){}},8000);
+  }else{
+    if(poll){clearInterval(poll);poll=null}
+    const b=el('button',null,'Nộp lượt '+luotNay);
+    b.onclick=async()=>{
+      if(busy)return;
+      const ans=boxes.map(x=>x.value.trim());
+      const trong=c.items.findIndex((it,i)=>c.dung.indexOf(i)<0&&(!ans[i]||ans[i]===it.s));
+      if(trong>=0){err.textContent='Câu '+(trong+1)+' chưa làm.';boxes[trong].focus();return}
+      busy=true;b.disabled=true;b.textContent='Đang chấm…';err.textContent='';
+      try{
+        const r=await call('nopBai',V.ma,c.id,ans);
+        V=r.view;
+        last=(r.ketQua&&V.cur&&V.cur.id===r.setId)?r:null;
+        if(r.ketQua&&(!V.cur||V.cur.id!==r.setId)){
+          show();
+          $('work').prepend(el('div','note ok','Chính xác cả '+r.setId.replace('P','Phần ')+'! Làm tiếp phần sau.'));
+        }else show();
+        window.scrollTo({top:0,behavior:'smooth'});
+      }catch(e){err.textContent=e;b.disabled=false;b.textContent='Nộp lượt '+luotNay}
+      busy=false;
+    };
+    act.appendChild(b);
+  }
+  w.appendChild(act);w.appendChild(err);
+}
+
+// tự vào lại nếu đã đăng nhập trên máy này
+const s=store.get();
+if(s){
+  $('ma').value=s.ma||'';
+  call('layTrangThai',s.ma).then(v=>{V=v;show()}).catch(()=>store.del());
+}
+}
+</script>
+</body>
+</html>

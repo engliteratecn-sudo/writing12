@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6fb;--ink:#14213d;--muted:#5b6478;--line:#dde3ee;--pri:#1746d1;--ok:#13804a;--okbg:#e3f6ea;--bad:#c62828;--badbg:#fdecec;--warn:#b25e00;--warnbg:#fff1dc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',system-ui,sans-serif}
+header{background:#14213d;color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h1{margin:0;font-size:19px}
+main{max-width:1000px;margin:0 auto;padding:14px}
+input,select{font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+button{font:inherit;font-weight:600;min-height:40px;padding:8px 14px;border-radius:8px;border:0;background:var(--pri);color:#fff;cursor:pointer}
+button.ghost{background:#fff;color:var(--pri);border:1.5px solid var(--pri)}
+button.ok{background:var(--ok)}
+button.mini{min-height:34px;padding:4px 12px;font-size:14px}
+button.red{background:#fff;color:var(--bad);border:1.5px solid var(--bad)}
+button:disabled{opacity:.5}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.stat b{font-size:24px;margin-right:6px}
+.stat.can{border-color:var(--warn);background:var(--warnbg)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--muted);background:#f8f9fc}
+tr.can td{background:var(--warnbg)}
+tr{cursor:pointer}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap}
+.pill.can{background:var(--warn);color:#fff}.pill.dang{background:#e8eefc;color:var(--pri)}.pill.xong{background:var(--okbg);color:var(--ok)}.pill.chua{background:#eef1f7;color:var(--muted)}
+.sai{color:var(--bad);font-weight:700}
+.small{font-size:13px;color:var(--muted)}
+.err{color:var(--bad);font-weight:600}
+#modal{position:fixed;inset:0;background:rgba(10,15,30,.5);display:none;padding:14px;overflow:auto}
+#box{background:#fff;max-width:760px;margin:0 auto;border-radius:12px;padding:16px}
+.c{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.c .hs{background:var(--badbg);border-radius:6px;padding:6px 8px;margin:6px 0}
+.c .da{background:var(--okbg);border-radius:6px;padding:6px 8px;margin:6px 0}
+.c .lab{font-size:12px;font-weight:700;color:var(--muted);display:block}
+#lockScr{max-width:400px;margin:40px auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+</style>
+</head>
+<body>
+<header><h1>Theo dõi Writing – 35 câu</h1><span class="small" style="color:#cfd6e6" id="upd"></span></header>
+<main>
+  <div id="lockScr">
+    <b>Nhập mã GV</b>
+    <input id="pin" type="password" inputmode="numeric" style="width:100%;margin-top:8px">
+    <div style="margin-top:10px"><button id="vao">Xem</button></div>
+    <div id="pinErr" class="err"></div>
+  </div>
+  <div id="dash" style="display:none">
+    <div class="stats">
+      <div class="stat can"><b id="sCan">0</b>cần hỗ trợ</div>
+      <div class="stat"><b id="sDang">0</b>đang làm</div>
+      <div class="stat"><b id="sXong">0</b>xong 35 câu</div>
+    </div>
+    <div class="tools">
+      <select id="fLop"><option value="">Tất cả lớp</option></select>
+      <label class="small"><input type="checkbox" id="fCan"> Chỉ HS cần hỗ trợ</label>
+      <span class="small">Tự làm mới mỗi 15 giây · bấm vào một dòng để xem câu sai</span>
+    </div>
+    <div class="wrap"><table>
+      <thead><tr><th>Lớp</th><th>Họ tên</th><th>Đang làm</th><th>Lượt</th><th>Câu sai</th><th>Trạng thái</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+    <div id="err" class="err"></div>
+  </div>
+</main>
+<div id="modal"><div id="box"></div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const call=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no(e&&e.message||String(e)))[fn](...a));
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const TT={can:'CẦN HỖ TRỢ',dang:'Đang làm',xong:'Xong',chua:'Chưa làm'};
+let PIN='',rows=[],timer=null,openMa=null;
+try{PIN=localStorage.getItem('wld_pin')||''}catch(e){}
+
+async function load(){
+  try{
+    rows=await call('gvDuLieu',PIN);
+    $('lockScr').style.display='none';$('dash').style.display='block';
+    $('upd').textContent='Cập nhật '+new Date().toLocaleTimeString('vi-VN');$('err').textContent='';
+    draw();
+    if(!timer)timer=setInterval(load,15000);
+  }catch(e){if(!timer){$('pinErr').textContent=e;$('lockScr').style.display='block'}else $('err').textContent=e}
+}
+$('vao').onclick=()=>{PIN=$('pin').value;try{localStorage.setItem('wld_pin',PIN)}catch(e){}load()};
+$('fLop').onchange=draw;$('fCan').onchange=draw;
+
+function draw(){
+  const sel=$('fLop'),cur=sel.value;
+  sel.innerHTML='<option value="">Tất cả lớp</option>';
+  [...new Set(rows.map(r=>r.lop))].sort().forEach(l=>{const o=el('option',null,l);o.value=l;sel.appendChild(o)});sel.value=cur;
+  const scope=rows.filter(r=>!sel.value||r.lop===sel.value);
+  $('sCan').textContent=scope.filter(r=>r.tt==='can').length;
+  $('sDang').textContent=scope.filter(r=>r.tt==='dang').length;
+  $('sXong').textContent=scope.filter(r=>r.tt==='xong').length;
+  const ord={can:0,dang:1,chua:2,xong:3};
+  const list=scope.filter(r=>!$('fCan').checked||r.tt==='can').sort((a,b)=>ord[a.tt]-ord[b.tt]||a.lop.localeCompare(b.lop)||a.ten.localeCompare(b.ten,'vi'));
+  const tb=$('tb');tb.innerHTML='';
+  list.forEach(r=>{
+    const tr=el('tr',r.tt==='can'?'can':'');
+    tr.appendChild(el('td',null,r.lop));
+    const tdn=el('td');tdn.appendChild(el('div',null,r.ten));tdn.appendChild(el('div','small',r.ma));tr.appendChild(tdn);
+    tr.appendChild(el('td',null,r.phan));
+    tr.appendChild(el('td',null,r.luot?'Lượt '+r.luot:'—'));
+    tr.appendChild(el('td','sai',r.sai.length?'Câu '+r.sai.join(', '):''));
+    const td=el('td');td.appendChild(el('span','pill '+r.tt,TT[r.tt]));tr.appendChild(td);
+    tr.onclick=()=>open(r.ma);
+    tb.appendChild(tr);
+  });
+  if(!list.length){const tr=el('tr');const td=el('td','small','Chưa có học sinh nào.');td.colSpan=6;tr.appendChild(td);tb.appendChild(tr)}
+}
+
+function close(){$('modal').style.display='none';openMa=null;load()}
+$('modal').onclick=e=>{if(e.target.id==='modal')close()};
+
+async function open(ma){
+  openMa=ma;$('modal').style.display='block';
+  const box=$('box');box.innerHTML='';box.appendChild(el('p','small','Đang tải…'));
+  try{show(await call('gvCauSai',PIN,ma))}catch(e){box.innerHTML='';box.appendChild(el('p','err',e))}
+}
+function show(d){
+  const box=$('box');box.innerHTML='';
+  const top=el('div');top.style.cssText='display:flex;justify-content:space-between;gap:10px;align-items:flex-start';
+  const t=el('div');t.appendChild(el('h2',null,d.ten));t.lastChild.style.margin='0';
+  t.appendChild(el('div','small',d.lop+' · '+d.ma+' · '+d.phan+(d.luot?' · đã nộp '+d.luot+' lượt':'')));
+  top.appendChild(t);
+  const c=el('button','ghost','Đóng');c.onclick=close;top.appendChild(c);
+  box.appendChild(top);
+  const err=el('div','err');
+  if(d.choGV){
+    const b=el('button',null,'Mở thêm lượt cho HS làm lại');b.style.marginTop='12px';
+    b.onclick=async()=>{b.disabled=true;try{show(await call('gvMoLuot3',PIN,d.ma))}catch(e){err.textContent=e;b.disabled=false}};
+    box.appendChild(b);
+  }
+  if(!d.cau.length)box.appendChild(el('p',null,d.phan==='Xong'?'Học sinh đã làm xong cả 3 phần.':'Hiện không có câu sai.'));
+  d.cau.forEach(q=>{
+    const w=el('div','c');
+    w.appendChild(el('b',null,'Câu '+q.so+'. '));w.appendChild(document.createTextNode(q.q+(q.k?' ('+q.k+')':'')));
+    const hs=el('div','hs');hs.appendChild(el('span','lab','HS viết'));hs.appendChild(document.createTextNode(q.tl||'—'));w.appendChild(hs);
+    const da=el('div','da');da.appendChild(el('span','lab','Đáp án mẫu'));da.appendChild(document.createTextNode(q.m));w.appendChild(da);
+    const a=el('button','mini ok','✓ Câu HS viết cũng đúng – chấp nhận');
+    a.onclick=async()=>{a.disabled=true;try{show(await call('gvChapNhan',PIN,d.ma,q.key))}catch(e){err.textContent=e;a.disabled=false}};
+    w.appendChild(a);
+    box.appendChild(w);
+  });
+  box.appendChild(err);
+  const foot=el('div');foot.style.cssText='margin-top:16px;border-top:1px solid var(--line);padding-top:10px';
+  const del=el('button','mini red','Xoá học sinh này (làm lại từ đầu)');let armed=false;
+  del.onclick=async()=>{if(!armed){armed=true;del.textContent='Bấm lần nữa để xoá';return}try{await call('gvXoa',PIN,d.ma);close()}catch(e){err.textContent=e}};
+  foot.appendChild(del);box.appendChild(foot);
+}
+
+if(PIN){$('pin').value=PIN;load()}
+}
+</script>
+</body>
+</html>
