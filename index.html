@@ -71,7 +71,8 @@ button.ghost{background:#fff;color:var(--pri);border:1.5px solid var(--pri)}
   </section>
 </main>
 <script>
-{
+(function(){
+'use strict';
 const $=id=>document.getElementById(id);
 let V=null, last=null, busy=false, poll=null;
 const API='https://script.google.com/macros/s/AKfycbx2P_gWoCONQt-dHxgLeneReB5ZVC0Lm1QZDsXhUE977vblcT1KVua_WPFBrwMXz7kDtw/exec';
@@ -194,7 +195,7 @@ if(s){
   $('ma').value=s.ma||'';
   call('layTrangThai',s.ma).then(v=>{V=v;show()}).catch(()=>store.del());
 }
-}
+})();
 </script>
 </body>
 </html>
